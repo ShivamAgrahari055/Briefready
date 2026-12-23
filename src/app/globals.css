@@ -206,17 +206,21 @@ body {
     cursor: pointer;
   }
 }
-
+/* nk @@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@*/
 .br-shell {
   min-height: 100vh;
   overflow: hidden;
   position: relative;
+
   background:
     radial-gradient(ellipse at 12% 12%, rgba(255, 145, 190, 0.48), transparent 38%),
     radial-gradient(ellipse at 88% 22%, rgba(255, 213, 105, 0.48), transparent 40%),
     radial-gradient(ellipse at 65% 85%, rgba(255, 178, 143, 0.28), transparent 42%),
-    linear-gradient(135deg, #ef04c8 0%, #f3cc3e 48%, #55f70f 100%);
-  background-attachment: fixed;
+    radial-gradient(ellipse at 1% 1%, rgba(255, 145, 190, 0.48), transparent 38%),
+    radial-gradient(ellipse at 8% 2%, rgba(255, 213, 105, 0.48), transparent 40%),
+    radial-gradient(ellipse at 6% 8%, rgba(255, 178, 143, 0.28), transparent 42%),
+    linear-gradient(100deg, #fc02be 0%, #f22eba 50%, #e0fc3f 100%);
+  background-attachment : fixed;
 }
 
 .br-grain {
@@ -789,6 +793,14 @@ body {
   background: #fffdfa;
   padding: 22px;
   box-shadow: 0 12px 28px #2b10140b;
+
+}
+.br-panel:hover{
+     
+        border:1px solid #0c0c0cd6;
+        border-radius:30px;
+
+      
 }
 
 .br-panel-heading {
@@ -846,7 +858,7 @@ body {
 .br-legend span {
   padding: 5px 8px;
   border-radius: 7px;
-  font-size: 8px;
+  font-size: 12px;
   font-weight: 800;
   letter-spacing: 0.04em;
 }
@@ -868,7 +880,7 @@ body {
   padding: 10px;
   border: 1px solid transparent;
   border-radius: 12px;
-  background: #f8f4ef;
+  background: #e5efec;
   color: var(--ink);
   text-align: left;
   transition: border-color 0.2s, background 0.2s, transform 0.2s;
@@ -876,7 +888,7 @@ body {
 }
 
 .br-req:hover {
-  border-color: #d7aaa4;
+  border-color: #ec8477;
   transform: translateX(3px);
 }
 
@@ -903,11 +915,11 @@ body {
   min-width: 0;
 }
 
-.br-req-main b { font-size: 11px; }
+.br-req-main b { font-size: 13px; }
 .br-req-main small {
   overflow: hidden;
   color: var(--muted);
-  font-size: 9px;
+  font-size: 12px;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -917,7 +929,7 @@ body {
   align-items: center;
   gap: 4px;
   color: #427452;
-  font-size: 9px;
+  font-size: 13px;
   font-weight: 800;
   white-space: nowrap;
 }
@@ -933,9 +945,9 @@ body {
   border: 1px solid var(--line);
   border-radius: 10px;
   padding: 9px;
-  background: #fff;
+  background: #f5f3f3;
   color: var(--ink);
-  font-size: 11px;
+  font-size: 13px;
   font-weight: 800;
   text-align: left;
   transition: transform 0.2s, background 0.2s, color 0.2s;
@@ -943,14 +955,14 @@ body {
 
 .br-scenario-tabs button:hover { transform: translateY(-2px); }
 .br-scenario-tabs button.active { border-color: var(--ink); background: var(--ink); color: var(--cream); }
-.br-scenario-tabs small { float: right; opacity: 0.7; font-size: 9px; }
+.br-scenario-tabs small { float: right; opacity: 0.7; font-size: 13px; }
 
 .br-scenario-title { margin: 0 0 6px; font-size: 18px; font-weight: 800; }
 .br-scenario-detail { margin: 0; color: var(--muted); font-size: 11px; line-height: 1.55; }
 
 .br-mini-label {
   margin: 20px 0 9px;
-  font-size: 8px;
+  font-size: 13px;
   font-weight: 800;
   letter-spacing: 0.13em;
   color: #987b75;
@@ -1219,6 +1231,7 @@ body {
   color: #25191c;
 }
 
+
 .br-dashboard-heading {
   display: flex;
   justify-content: space-between;
@@ -1270,6 +1283,9 @@ body {
   border-radius: 20px;
   padding: 27px;
   box-shadow: 0 12px 35px rgba(50, 25, 35, 0.06);
+}
+.br-dashboard-card:hover{
+   border:1.5px solid #090909 ;
 }
 
 .br-dashboard-card-heading {
