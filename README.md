@@ -99,8 +99,7 @@ flowchart TD
     U((User / Freelancer)):::user
 
     %% Client side
-    subgraph Client [BriefReady Client — Next.js 16 · App Router]
-        direction TB
+    subgraph Client ["BriefReady Client — Next.js 16 · App Router"]
         A[Intake Workspace<br/>Paste client request]:::client
         B[Scope Review<br/>Confirmed · Unclear · Missing]:::client
         C[Project Brief Editor<br/>Deliverables · Scope · Questions]:::client
@@ -111,16 +110,14 @@ flowchart TD
     end
 
     %% Server side
-    subgraph Server [API Route — POST /api/analyze]
-        direction TB
+    subgraph Server ["API Route — POST /api/analyze"]
         E[Zod Validation<br/>30–12,000 chars]:::server
         F[Analysis Orchestration<br/>Evidence check · ScopeTwin cleanup]:::server
         E --> F
     end
 
     %% AI side
-    subgraph AI [AI Engine — Google Gemini]
-        direction TB
+    subgraph AI ["AI Engine — Google Gemini"]
         G[System Prompt<br/>Senior business analyst persona]:::ai
         H[gemini-3.5-flash-lite<br/>JSON structured output]:::ai
         G --> H
