@@ -83,57 +83,6 @@ All AI output is validated with Zod and evidence is re-checked against the origi
 
 ---
 
-## System Architecture
-
-The diagram below shows the data flow from the user through the Next.js frontend, the server-side API route, and the Google Gemini analysis engine, then back into the BriefReady workspace stages.
-
-```mermaid
-flowchart TD
-    %% Node style classes
-    classDef user fill:#fff7ed,stroke:#2b1014,stroke-width:2px,color:#2b1014
-    classDef client fill:#f5f3f3,stroke:#2b1014,stroke-width:2px,color:#2b1014
-    classDef server fill:#e5efec,stroke:#23945c,stroke-width:2px,color:#2b1014
-    classDef ai fill:#ffe0dd,stroke:#d75b55,stroke-width:2px,color:#2b1014
-
-    %% External actor
-    U((User / Freelancer)):::user
-
-    %% Client side
-    subgraph Client ["BriefReady Client — Next.js 16 · App Router"]
-        A[Intake Workspace<br/>Paste client request]:::client
-        B[Scope Review<br/>Confirmed · Unclear · Missing]:::client
-        C[Project Brief Editor<br/>Deliverables · Scope · Questions]:::client
-        D[Export<br/>PDF · Clipboard Copy]:::client
-        A --> B
-        B --> C
-        C --> D
-    end
-
-    %% Server side
-    subgraph Server ["API Route — POST /api/analyze"]
-        E[Zod Validation<br/>30–12,000 chars]:::server
-        F[Analysis Orchestration<br/>Evidence check · ScopeTwin cleanup]:::server
-        E --> F
-    end
-
-    %% AI side
-    subgraph AI ["AI Engine — Google Gemini"]
-        G[System Prompt<br/>Senior business analyst persona]:::ai
-        H[gemini-3.5-flash-lite<br/>JSON structured output]:::ai
-        G --> H
-    end
-
-    %% Data flow
-    U -->|1. Paste request<br/>(min 30 chars)| A
-    A -->|2. POST JSON body| E
-    E -->|3. Structured prompt| G
-    G -->|4. generateContent| H
-    H -->|5. Validated JSON analysis| F
-    F -->|6. 200 OK {analysis}| A
-    A -->|7. Render stages 01–05| B
-    B -->|8. Approve & edit| C
-    C -->|9. Export brief| D
-```
 
 ### How the analysis pipeline works
 
