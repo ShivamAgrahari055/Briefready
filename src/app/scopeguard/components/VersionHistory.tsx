@@ -27,12 +27,14 @@ type VersionHistoryProps = {
   }) => void;
   compareMode?: boolean;
   onCompare?: (versionId: string) => void;
+  onApprove?: (versionId: string) => void;
   selectedCompareIds?: string[];
 };
 
 export function VersionHistory({
   versions,
   onSelect,
+  onApprove,
   compareMode = false,
   onCompare,
   selectedCompareIds = [],
@@ -82,8 +84,23 @@ export function VersionHistory({
                   <span className="br-version-title">
                     {version.title ?? "Untitled"}
                   </span>
-                  {version.isApproved && (
+                  {version.isApproved ? (
                     <span className="br-version-approved-badge">APPROVED</span>
+                  ) : (
+                    onApprove &&
+                    !compareMode && (
+                      <button
+                        type="button"
+                        className="br-version-compare-btn"
+                        style={{ marginLeft: "auto", color: "#23945c", borderColor: "#23945c", fontWeight: 800 }}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          onApprove(version.id);
+                        }}
+                      >
+                        Approve Baseline
+                      </button>
+                    )
                   )}
                   {compareMode && isSelected && (
                     <span

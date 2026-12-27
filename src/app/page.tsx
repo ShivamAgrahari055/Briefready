@@ -297,7 +297,17 @@ export default function Home() {
 
         const projectData = await createResp.json();
         projectId = projectData.data.id;
+        setSelectedProjectId(projectId);
+        setUseExistingProject(true);
       }
+
+      // Refresh available projects list so newly created projects appear immediately
+      fetch("/api/projects")
+        .then((r) => r.json())
+        .then((d) => {
+          if (d.success) setAvailableProjects(d.data);
+        })
+        .catch(() => {});
 
       // Create an approved brief version from the analysis
       const briefData = {

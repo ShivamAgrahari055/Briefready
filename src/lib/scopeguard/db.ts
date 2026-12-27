@@ -563,27 +563,39 @@ export async function createNewVersionFromDecisions(data: {
       },
     });
 
-    // Record version changes for accepted changes
+    // Record version changes for accepted changes (verify ScopeChange exists to avoid FK rollback)
     for (const changeId of data.acceptedChangeIds) {
-      await tx.versionChange.create({
-        data: {
-          versionId: newVersion.id,
-          changeId,
-          action: "added",
-        },
+      const exists = await tx.scopeChange.findUnique({
+        where: { id: changeId },
+        select: { id: true },
       });
+      if (exists) {
+        await tx.versionChange.create({
+          data: {
+            versionId: newVersion.id,
+            changeId,
+            action: "added",
+          },
+        });
+      }
     }
 
-    // Create change decisions
+    // Create change decisions (verify ScopeChange exists)
     for (const decision of data.changeDecisions) {
-      await tx.changeDecision.create({
-        data: {
-          changeId: decision.changeId,
-          decision: decision.decision,
-          decidedBy: decision.decidedBy ?? null,
-          notes: decision.notes ?? null,
-        },
+      const exists = await tx.scopeChange.findUnique({
+        where: { id: decision.changeId },
+        select: { id: true },
       });
+      if (exists) {
+        await tx.changeDecision.create({
+          data: {
+            changeId: decision.changeId,
+            decision: decision.decision,
+            decidedBy: decision.decidedBy ?? null,
+            notes: decision.notes ?? null,
+          },
+        });
+      }
     }
 
     // Carry forward assumptions

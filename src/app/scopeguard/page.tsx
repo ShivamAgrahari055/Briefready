@@ -731,6 +731,42 @@ export default function ScopeGuardPage() {
     [handleCompareVersions]
   );
 
+  // Approve a draft version so it can be used as a baseline
+  const handleApproveVersion = useCallback(
+    async (versionId: string) => {
+      if (!selectedProject) return;
+      setVersionLoading(true);
+      try {
+        const resp = await fetch(
+          `/api/projects/${selectedProject.id}/versions/${versionId}/approve`,
+          { method: "POST" }
+        );
+        const data = await resp.json();
+        if (!resp.ok || !data.success) {
+          throw new Error(data.error || "Failed to approve version.");
+        }
+
+        const [projectsResp, projResp] = await Promise.all([
+          fetch("/api/projects"),
+          fetch(`/api/projects/${selectedProject.id}`),
+        ]);
+        const projectsData = await projectsResp.json();
+        if (projectsData.success) setProjects(projectsData.data);
+        const projData = await projResp.json();
+        if (projData.success) setSelectedProject(projData.data as Project);
+
+        setNotice("Version approved and ready to use as a baseline.");
+      } catch (err) {
+        setNotice(
+          err instanceof Error ? err.message : "Failed to approve version."
+        );
+      } finally {
+        setVersionLoading(false);
+      }
+    },
+    [selectedProject]
+  );
+
   // Create new version
   const handleCreateVersion = useCallback(async () => {
     if (!analysis || !selectedVersion || !selectedProject) return;
@@ -829,7 +865,7 @@ export default function ScopeGuardPage() {
             title: resolvedTitle,
             originalRequest: analysis.newRequest || selectedVersion.originalRequest,
             briefData,
-            acceptedChangeIds: acceptedChanges.map((c) => c.changeId),
+            acceptedChangeIds: acceptedChanges.map((c) => c.id ?? c.changeId),
             changeDecisions,
             carriedForwardAssumptionIds: [],
           }),
@@ -848,11 +884,18 @@ export default function ScopeGuardPage() {
       setAnalysis(null);
       setNotice("New version created and saved to version history.");
 
-      // Refresh projects
+      // Refresh projects and update selectedProject so new version appears immediately
       const projectsResponse = await fetch("/api/projects");
       const projectsData = await projectsResponse.json();
       if (projectsData.success) {
         setProjects(projectsData.data);
+      }
+      const projResp = await fetch(`/api/projects/${selectedProject.id}`);
+      if (projResp.ok) {
+        const projData = await projResp.json();
+        if (projData.success) {
+          setSelectedProject(projData.data as Project);
+        }
       }
     } catch (error) {
       setVersionLoading(false);
@@ -1384,6 +1427,7 @@ export default function ScopeGuardPage() {
                   updatedAt: v.updatedAt,
                 }))}
                 onSelect={handleVersionSelect}
+                onApprove={handleApproveVersion}
                 compareMode={versionCompareMode}
                 onCompare={handleVersionCompareSelect}
                 selectedCompareIds={selectedCompareVersionIds}
