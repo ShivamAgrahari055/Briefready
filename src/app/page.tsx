@@ -125,7 +125,6 @@ export default function Home() {
   const [selectedProjectId, setSelectedProjectId] = useState<string | null>(null);
   const [reopeningProject, setReopeningProject] = useState(false);
   const [availableProjects, setAvailableProjects] = useState<Array<{id: string; name: string; clientName?: string | null; versionCount: number}>>([]);
-  const [useExistingProject, setUseExistingProject] = useState(false);
   const [editableBrief, setEditableBrief] = useState<EditableBrief | null>(null);
   const [completedDeliverables, setCompletedDeliverables] = useState<string[]>([]);
   const [stage, setStage] = useState<(typeof stages)[number]["id"]>("intake");
@@ -274,32 +273,23 @@ export default function Home() {
     requestText: string
   ) => {
     try {
-      // Use selected existing project or create a new one
-      let projectId: string;
+      // Create a fresh new project for this analysis
+      const createResp = await fetch("/api/projects", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          name: projectName.trim() || "BriefReady Project",
+          ...(clientName.trim() ? { clientName: clientName.trim() } : {}),
+        }),
+      });
 
-      if (useExistingProject && selectedProjectId) {
-        projectId = selectedProjectId;
-      } else {
-        // Create a new project
-        const createResp = await fetch("/api/projects", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            name: projectName.trim() || "BriefReady Project",
-            ...(clientName.trim() ? { clientName: clientName.trim() } : {}),
-          }),
-        });
-
-        if (!createResp.ok) {
-          const errData = await createResp.json().catch(() => ({}));
-          throw new Error(errData.error || "Failed to create project.");
-        }
-
-        const projectData = await createResp.json();
-        projectId = projectData.data.id;
-        setSelectedProjectId(projectId);
-        setUseExistingProject(true);
+      if (!createResp.ok) {
+        const errData = await createResp.json().catch(() => ({}));
+        throw new Error(errData.error || "Failed to create project.");
       }
+
+      const projectData = await createResp.json();
+      const projectId: string = projectData.data.id;
 
       // Refresh available projects list so newly created projects appear immediately
       fetch("/api/projects")
@@ -322,17 +312,10 @@ export default function Home() {
         scenarios: analysisResult.scenarios || [],
       };
 
-      const existingProj = useExistingProject
-        ? availableProjects.find((p) => p.id === projectId)
-        : null;
-      const baseTitle = (existingProj?.name || projectName || "Project").trim();
+      const baseTitle = (projectName || "Project").trim();
       const customVersionName = versionTitle.trim();
       const versionBody: Record<string, unknown> = {
-        title:
-          customVersionName ||
-          (existingProj
-            ? `${baseTitle} — Revision`
-            : `${baseTitle} — Initial Brief`),
+        title: customVersionName || `${baseTitle} — Initial Brief`,
         originalRequest: requestText,
         briefData: briefData,
       };
@@ -945,27 +928,19 @@ export default function Home() {
               </div>
             </div>
 
-            <div className="br-project-selector">
-              <label>SAVE ANALYSIS TO PROJECT</label>
-              <div className="br-project-toggle">
-                <button
-                  type="button"
-                  className={`br-project-toggle-btn ${useExistingProject ? "active" : ""}`}
-                  onClick={() => setUseExistingProject(true)}
-                >
-                  Existing Project
-                </button>
-                <button
-                  type="button"
-                  className={`br-project-toggle-btn ${!useExistingProject ? "active" : ""}`}
-                  onClick={() => setUseExistingProject(false)}
-                >
-                  New Project
-                </button>
-              </div>
-
-              {useExistingProject && availableProjects.length > 0 ? (
-                <div className="br-project-dropdown" style={{ display: "flex", gap: "8px", alignItems: "center", flexWrap: "wrap" }}>
+            {availableProjects.length > 0 && (
+              <div
+                className="br-project-selector"
+                style={{
+                  padding: "12px 14px",
+                  borderRadius: "12px",
+                  background: "#faf6f1",
+                  border: "1px solid #e4dad1",
+                  marginBottom: "14px",
+                }}
+              >
+                <label htmlFor="existing-project">REOPEN EXISTING PROJECT BRIEF</label>
+                <div className="br-project-dropdown" style={{ display: "flex", gap: "8px", alignItems: "center", flexWrap: "wrap", marginTop: "6px" }}>
                   <select
                     id="existing-project"
                     className="br-dashboard-input br-project-select"
@@ -973,7 +948,7 @@ export default function Home() {
                     onChange={(e) => setSelectedProjectId(e.target.value || null)}
                     style={{ flex: 1, minWidth: "200px" }}
                   >
-                    <option value="">Select a project</option>
+                    <option value="">Select a saved project to reopen</option>
                     {availableProjects.map((p) => (
                       <option key={p.id} value={p.id}>
                         {p.name}{p.clientName ? ` (${p.clientName})` : ""}
@@ -990,19 +965,17 @@ export default function Home() {
                     {reopeningProject ? "Loading..." : "Reopen Brief"}
                   </button>
                 </div>
-              ) : (
-                <>
-                  <label htmlFor="project-name">PROJECT NAME</label>
-                  <input
-                    id="project-name"
-                    className="br-dashboard-input"
-                    value={projectName}
-                    onChange={(e) => setProjectName(e.target.value)}
-                    placeholder="Enter project name"
-                  />
-                </>
-              )}
-            </div>
+              </div>
+            )}
+
+            <label htmlFor="project-name">PROJECT NAME</label>
+            <input
+              id="project-name"
+              className="br-dashboard-input"
+              value={projectName}
+              onChange={(e) => setProjectName(e.target.value)}
+              placeholder="Enter project name"
+            />
 
             <label htmlFor="client-name">CLIENT NAME (OPTIONAL)</label>
             <input
@@ -1038,7 +1011,6 @@ export default function Home() {
                 setEditableBrief(null);
                 setCompletedDeliverables([]);
                 setSelectedProjectId(null);
-                setUseExistingProject(false);
               }}
               placeholder="Paste the client's complete project request here..."
             />
