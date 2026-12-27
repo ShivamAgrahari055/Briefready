@@ -1,0 +1,149 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model Project {
+  id          String                @id @default(cuid())
+  name        String
+  clientName  String?
+  description String?
+  createdAt   DateTime              @default(now())
+  updatedAt   DateTime              @updatedAt
+  assumptions Assumption[]
+  versions    BriefVersion[]
+  analyses    ScopeChangeAnalysis[]
+}
+
+model BriefVersion {
+  id              String                @id @default(cuid())
+  projectId       String
+  versionNumber   Int
+  title           String?
+  originalRequest String
+  briefData       Json                  @default("{}")
+  approvedAt      DateTime?
+  isApproved      Boolean               @default(false)
+  createdAt       DateTime              @default(now())
+  updatedAt       DateTime              @updatedAt
+  assumptions     Assumption[]
+  project         Project               @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  analyses        ScopeChangeAnalysis[]
+  versionChanges  VersionChange[]
+
+  @@unique([projectId, versionNumber])
+  @@index([projectId])
+}
+
+model ScopeChangeAnalysis {
+  id                String        @id @default(cuid())
+  projectId         String
+  baselineVersionId String
+  newRequest        String
+  changeDescription String?
+  analysisData      Json          @default("{}")
+  status            String        @default("pending")
+  createdAt         DateTime      @default(now())
+  updatedAt         DateTime      @updatedAt
+  changes           ScopeChange[]
+  baselineVersion   BriefVersion  @relation(fields: [baselineVersionId], references: [id])
+  project           Project       @relation(fields: [projectId], references: [id], onDelete: Cascade)
+
+  @@index([projectId])
+  @@index([baselineVersionId])
+}
+
+model ScopeChange {
+  id                    String              @id @default(cuid())
+  analysisId            String
+  changeId              String
+  changeType            String
+  baselineRequirementId String?
+  oldWording            String?
+  newWording            String?
+  supportingEvidence    String
+  explanation           String
+  confidenceScore       Float               @default(0)
+  relatedRequirements   Json                @default("[]")
+  affectedDeliverables  Json                @default("[]")
+  potentialImpacts      Json                @default("[]")
+  clarificationQuestion String?
+  reviewStatus          String              @default("pending")
+  createdAt             DateTime            @default(now())
+  updatedAt             DateTime            @updatedAt
+  reviewedAt            DateTime?
+  decisions             ChangeDecision[]
+  analysis              ScopeChangeAnalysis @relation(fields: [analysisId], references: [id], onDelete: Cascade)
+  versionChanges        VersionChange[]
+
+  @@index([analysisId])
+  @@index([changeType])
+  @@index([reviewStatus])
+}
+
+model Assumption {
+  id                      String        @id @default(cuid())
+  projectId               String
+  sourceVersionId         String?
+  assumptionText          String
+  supportingEvidence      String?
+  reasonForClassification String?
+  relatedRequirementId    String?
+  status                  String        @default("open")
+  resolutionNotes         String?
+  createdAt               DateTime      @default(now())
+  updatedAt               DateTime      @updatedAt
+  project                 Project       @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  sourceVersion           BriefVersion? @relation(fields: [sourceVersionId], references: [id])
+  history                 AssumptionHistory[]
+
+  @@index([projectId])
+  @@index([status])
+}
+
+model AssumptionHistory {
+  id                       String   @id @default(cuid())
+  assumptionId             String
+  assumption               Assumption @relation(fields: [assumptionId], references: [id], onDelete: Cascade)
+  previousStatus           String?
+  newStatus                String?
+  previousAssumptionText   String?
+  newAssumptionText        String?
+  previousResolutionNotes  String?
+  newResolutionNotes       String?
+  changeReason             String?
+  changedBy                String?
+  createdAt                DateTime @default(now())
+
+  @@index([assumptionId])
+  @@index([createdAt])
+}
+
+model ChangeDecision {
+  id        String      @id @default(cuid())
+  changeId  String
+  decision  String
+  decidedAt DateTime    @default(now())
+  decidedBy String?
+  notes     String?
+  change    ScopeChange @relation(fields: [changeId], references: [id], onDelete: Cascade)
+
+  @@index([changeId])
+}
+
+model VersionChange {
+  id        String       @id @default(cuid())
+  versionId String
+  changeId  String
+  action    String
+  createdAt DateTime     @default(now())
+  change    ScopeChange  @relation(fields: [changeId], references: [id], onDelete: Cascade)
+  version   BriefVersion @relation(fields: [versionId], references: [id], onDelete: Cascade)
+
+  @@index([versionId])
+  @@index([changeId])
+}

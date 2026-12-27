@@ -1,4 +1,5 @@
 "use client";
+import Link from "next/link";
 import { jsPDF } from "jspdf";
 import { useEffect, useMemo, useRef, useState } from "react";
 import gsap from "gsap";
@@ -120,6 +121,11 @@ export default function Home() {
   const [request, setRequest] = useState(sampleRequest);
   const [projectName, setProjectName] = useState("E-commerce website");
   const [clientName, setClientName] = useState("");
+  const [versionTitle, setVersionTitle] = useState("");
+  const [selectedProjectId, setSelectedProjectId] = useState<string | null>(null);
+  const [reopeningProject, setReopeningProject] = useState(false);
+  const [availableProjects, setAvailableProjects] = useState<Array<{id: string; name: string; clientName?: string | null; versionCount: number}>>([]);
+  const [useExistingProject, setUseExistingProject] = useState(false);
   const [editableBrief, setEditableBrief] = useState<EditableBrief | null>(null);
   const [completedDeliverables, setCompletedDeliverables] = useState<string[]>([]);
   const [stage, setStage] = useState<(typeof stages)[number]["id"]>("intake");
@@ -240,6 +246,17 @@ export default function Home() {
       setNotice(
         "Analysis complete! Review and approve your requirements."
       );
+
+      // Persist to database for ScopeGuard
+      try {
+        await saveAnalysisToDatabase(result, request);
+        setNotice("Analysis complete! Brief saved to database for ScopeGuard.");
+      } catch (dbError) {
+        setNotice(
+          "Analysis complete. Database save failed: " +
+            (dbError instanceof Error ? dbError.message : "unknown error")
+        );
+      }
     } catch (error) {
       setNotice(
         error instanceof Error
@@ -250,6 +267,96 @@ export default function Home() {
       setLoading(false);
     }
   }
+
+  // Save analysis results to database as a project with approved version
+  const saveAnalysisToDatabase = async (
+    analysisResult: Analysis,
+    requestText: string
+  ) => {
+    try {
+      // Use selected existing project or create a new one
+      let projectId: string;
+
+      if (useExistingProject && selectedProjectId) {
+        projectId = selectedProjectId;
+      } else {
+        // Create a new project
+        const createResp = await fetch("/api/projects", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            name: projectName.trim() || "BriefReady Project",
+            ...(clientName.trim() ? { clientName: clientName.trim() } : {}),
+          }),
+        });
+
+        if (!createResp.ok) {
+          const errData = await createResp.json().catch(() => ({}));
+          throw new Error(errData.error || "Failed to create project.");
+        }
+
+        const projectData = await createResp.json();
+        projectId = projectData.data.id;
+      }
+
+      // Create an approved brief version from the analysis
+      const briefData = {
+        projectSummary: analysisResult.projectSummary,
+        requirements: analysisResult.requirements,
+        deliverables: analysisResult.brief?.deliverables || [],
+        outOfScope: analysisResult.brief?.outOfScope || [],
+        openDecisions: analysisResult.brief?.openDecisions || [],
+        assumptions: analysisResult.brief?.assumptions || [],
+        vaguePhrases: analysisResult.vaguePhrases || [],
+        questions: analysisResult.questions || [],
+        scenarios: analysisResult.scenarios || [],
+      };
+
+      const existingProj = useExistingProject
+        ? availableProjects.find((p) => p.id === projectId)
+        : null;
+      const baseTitle = (existingProj?.name || projectName || "Project").trim();
+      const customVersionName = versionTitle.trim();
+      const versionBody: Record<string, unknown> = {
+        title:
+          customVersionName ||
+          (existingProj
+            ? `${baseTitle} — Revision`
+            : `${baseTitle} — Initial Brief`),
+        originalRequest: requestText,
+        briefData: briefData,
+      };
+
+      const versionResp = await fetch(
+        `/api/projects/${projectId}/versions`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(versionBody),
+        }
+      );
+
+      if (!versionResp.ok) {
+        const errData = await versionResp.json().catch(() => ({}));
+        throw new Error(errData.error || "Failed to create version.");
+      }
+
+      const versionData = await versionResp.json();
+
+      // Approve the version
+      await fetch(
+        `/api/projects/${projectId}/versions/${versionData.data.id}/approve`,
+        {
+          method: "POST",
+        }
+      );
+
+      return versionData.data;
+    } catch (error) {
+      // Re-throw so the caller can show the error to the user
+      throw error;
+    }
+  };
   const scenarioInfo = scenarios[scenario === "A" ? 0 : 1] ?? scenarios[0] ?? null;
   useEffect(() => {
     const ctx = gsap.context(() => {
@@ -354,6 +461,131 @@ export default function Home() {
       gsap.killTweensOf([".br-lid", ".br-input-tin"]);
     };
   }, []);
+
+  // Fetch available projects for project selection
+  useEffect(() => {
+    let cancelled = false;
+    fetch("/api/projects")
+      .then((r) => r.json())
+      .then((data) => {
+        if (!cancelled && data.success) {
+          setAvailableProjects(data.data);
+        }
+      })
+      .catch((err) => {
+        console.warn("Failed to load projects:", err);
+      });
+    return () => { cancelled = true; };
+  }, []);
+
+  const handleReopenProjectBrief = async (projectId: string) => {
+    if (!projectId) return;
+    setReopeningProject(true);
+    setNotice("");
+    try {
+      const resp = await fetch(`/api/projects/${projectId}`);
+      const json = await resp.json();
+      if (!resp.ok || !json.success) {
+        throw new Error(json.error || "Failed to load saved project brief.");
+      }
+
+      const project = json.data as {
+        id: string;
+        name: string;
+        clientName?: string | null;
+        versions?: Array<{
+          versionNumber: number;
+          originalRequest: string;
+          briefData: Record<string, unknown>;
+        }>;
+      };
+
+      const versions = project.versions ?? [];
+      const latestVersion = [...versions].sort(
+        (a, b) => b.versionNumber - a.versionNumber
+      )[0];
+
+      if (!latestVersion) {
+        setNotice("This project has no saved brief versions yet.");
+        return;
+      }
+
+      const bd = (latestVersion.briefData || {}) as Record<string, unknown>;
+      const loadedReqs = Array.isArray(bd.requirements)
+        ? (bd.requirements as Requirement[]).map((r) => ({
+            ...r,
+            status: (String(r.status || "unclear").toLowerCase() as Status),
+          }))
+        : [];
+      const loadedVague = Array.isArray(bd.vaguePhrases)
+        ? (bd.vaguePhrases as Analysis["vaguePhrases"])
+        : [];
+      const loadedQuestions = Array.isArray(bd.questions)
+        ? (bd.questions as Question[])
+        : [];
+      const loadedScenarios = Array.isArray(bd.scenarios)
+        ? (bd.scenarios as Scenario[])
+        : [];
+      const loadedDeliverables = Array.isArray(bd.deliverables)
+        ? (bd.deliverables as string[])
+        : [];
+      const loadedOutOfScope = Array.isArray(bd.outOfScope)
+        ? (bd.outOfScope as string[])
+        : [];
+      const loadedOpenDecisions = Array.isArray(bd.openDecisions)
+        ? (bd.openDecisions as string[])
+        : [];
+      const loadedAssumptions = Array.isArray(bd.assumptions)
+        ? (bd.assumptions as string[])
+        : [];
+      const loadedSummary =
+        typeof bd.projectSummary === "string"
+          ? bd.projectSummary
+          : typeof bd.objective === "string"
+            ? bd.objective
+            : "";
+
+      setProjectName(project.name || "Untitled project");
+      setClientName(project.clientName || "");
+      setRequest(latestVersion.originalRequest || "");
+      setRequirements(loadedReqs.length > 0 ? loadedReqs : initialRequirements);
+      setApproved(loadedReqs.map((r) => r.id));
+      setQuestions(loadedQuestions);
+      setScenarios(loadedScenarios);
+      setAnalysis({
+        projectSummary: loadedSummary,
+        requirements: loadedReqs,
+        vaguePhrases: loadedVague,
+        questions: loadedQuestions,
+        scenarios: loadedScenarios,
+        brief: {
+          objective: loadedSummary,
+          deliverables: loadedDeliverables,
+          outOfScope: loadedOutOfScope,
+          openDecisions: loadedOpenDecisions,
+          assumptions: loadedAssumptions,
+        },
+      });
+      setEditableBrief({
+        projectSummary: loadedSummary,
+        deliverables: loadedDeliverables,
+        outOfScope: loadedOutOfScope,
+        openDecisions: loadedOpenDecisions,
+        assumptions: loadedAssumptions,
+      });
+      setAnalyzed(true);
+      setStage("brief");
+      setNotice(
+        `Reopened ${project.name} (V${latestVersion.versionNumber}) from database.`
+      );
+    } catch (err) {
+      setNotice(
+        err instanceof Error ? err.message : "Failed to reopen saved brief."
+      );
+    } finally {
+      setReopeningProject(false);
+    }
+  };
 
   useEffect(() => {
     const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -537,6 +769,13 @@ export default function Home() {
             </button>
           ))}
         </nav>
+        <Link
+          href="/scopeguard"
+          className="br-brief-pill"
+          style={{ marginLeft: "12px", background: "#23945c", color: "#fff7ed" }}
+        >
+          <Layers3 size={18} /> ScopeGuard
+        </Link>
         <button className="br-brief-pill" onClick={() => setShowBrief(true)}>
           <FileText size={18} /> My brief <span>{approved.length}</span>
         </button>
@@ -624,7 +863,7 @@ export default function Home() {
             </div>
 
             <p>
-              Capture the client's words, identify missing details and compare
+              Capture the client&apos;s words, identify missing details and compare
               possible project interpretations.
             </p>
 
@@ -651,7 +890,7 @@ export default function Home() {
         <div className="br-dashboard-heading">
           <div>
             <p className="br-eyebrow">YOUR PROJECT WORKSPACE</p>
-            <h2>Let's make the scope clear.</h2>
+            <h2>Let&rsquo;s make the scope clear.</h2>
             <p>Enter a client request and let BriefReady organize the requirements.</p>
           </div>
           <span className="br-dashboard-status">
@@ -696,14 +935,64 @@ export default function Home() {
               </div>
             </div>
 
-            <label htmlFor="project-name">PROJECT NAME</label>
-            <input
-              id="project-name"
-              className="br-dashboard-input"
-              value={projectName}
-              onChange={(e) => setProjectName(e.target.value)}
-              placeholder="Enter project name"
-            />
+            <div className="br-project-selector">
+              <label>SAVE ANALYSIS TO PROJECT</label>
+              <div className="br-project-toggle">
+                <button
+                  type="button"
+                  className={`br-project-toggle-btn ${useExistingProject ? "active" : ""}`}
+                  onClick={() => setUseExistingProject(true)}
+                >
+                  Existing Project
+                </button>
+                <button
+                  type="button"
+                  className={`br-project-toggle-btn ${!useExistingProject ? "active" : ""}`}
+                  onClick={() => setUseExistingProject(false)}
+                >
+                  New Project
+                </button>
+              </div>
+
+              {useExistingProject && availableProjects.length > 0 ? (
+                <div className="br-project-dropdown" style={{ display: "flex", gap: "8px", alignItems: "center", flexWrap: "wrap" }}>
+                  <select
+                    id="existing-project"
+                    className="br-dashboard-input br-project-select"
+                    value={selectedProjectId ?? ""}
+                    onChange={(e) => setSelectedProjectId(e.target.value || null)}
+                    style={{ flex: 1, minWidth: "200px" }}
+                  >
+                    <option value="">Select a project</option>
+                    {availableProjects.map((p) => (
+                      <option key={p.id} value={p.id}>
+                        {p.name}{p.clientName ? ` (${p.clientName})` : ""}
+                      </option>
+                    ))}
+                  </select>
+                  <button
+                    type="button"
+                    className="br-pill"
+                    disabled={!selectedProjectId || reopeningProject}
+                    onClick={() => selectedProjectId && handleReopenProjectBrief(selectedProjectId)}
+                    style={{ padding: "8px 14px", fontSize: "12px", cursor: selectedProjectId ? "pointer" : "not-allowed" }}
+                  >
+                    {reopeningProject ? "Loading..." : "Reopen Brief"}
+                  </button>
+                </div>
+              ) : (
+                <>
+                  <label htmlFor="project-name">PROJECT NAME</label>
+                  <input
+                    id="project-name"
+                    className="br-dashboard-input"
+                    value={projectName}
+                    onChange={(e) => setProjectName(e.target.value)}
+                    placeholder="Enter project name"
+                  />
+                </>
+              )}
+            </div>
 
             <label htmlFor="client-name">CLIENT NAME (OPTIONAL)</label>
             <input
@@ -712,6 +1001,15 @@ export default function Home() {
               value={clientName}
               onChange={(e) => setClientName(e.target.value)}
               placeholder="Enter client or business name"
+            />
+
+            <label htmlFor="version-title">VERSION NAME (OPTIONAL)</label>
+            <input
+              id="version-title"
+              className="br-dashboard-input"
+              value={versionTitle}
+              onChange={(e) => setVersionTitle(e.target.value)}
+              placeholder="e.g., Initial MVP Scope"
             />
 
             <label htmlFor="client-request">CLIENT REQUEST</label>
@@ -729,6 +1027,8 @@ export default function Home() {
                 setApproved([]);
                 setEditableBrief(null);
                 setCompletedDeliverables([]);
+                setSelectedProjectId(null);
+                setUseExistingProject(false);
               }}
               placeholder="Paste the client's complete project request here..."
             />
@@ -1165,6 +1465,193 @@ export default function Home() {
           .br-flow-step:last-child { grid-column: 1 / -1; }
           .br-flow-arrow { display: none; }
           .br-editor-modal { max-height: 92vh; }
+        }
+
+        .br-project-selector {
+          margin-bottom: 20px;
+          padding: 16px;
+          border: 1px solid #e8e2db;
+          border-radius: 12px;
+          background: #faf9f6;
+        }
+
+        .br-project-selector label {
+          display: block;
+          margin: 0 0 10px;
+          font-size: 11px;
+          font-weight: 800;
+          letter-spacing: 0.08em;
+          text-transform: uppercase;
+          color: #987b75;
+        }
+
+        .br-project-toggle {
+          display: flex;
+          gap: 8px;
+          margin-bottom: 12px;
+        }
+
+        .br-project-toggle-btn {
+          flex: 1;
+          padding: 8px 12px;
+          border: 1px solid #d4c8bd;
+          border-radius: 8px;
+          background: #fff;
+          color: #6f625a;
+          font-size: 11px;
+          font-weight: 800;
+          cursor: pointer;
+          text-transform: uppercase;
+          letter-spacing: 0.04em;
+        }
+
+        .br-project-toggle-btn.active {
+          border-color: #2b1014;
+          background: #2b1014;
+          color: #fff7ed;
+        }
+
+        .br-project-toggle-btn:hover:not(.active) {
+          border-color: #6f625a;
+        }
+
+        .br-project-dropdown select {
+          width: 100%;
+          padding: 10px 14px;
+          border: 1px solid #d4c8bd;
+          border-radius: 8px;
+          background: #fff;
+          color: #2b1014;
+          font-size: 13px;
+          font-weight: 600;
+        }
+
+        .br-project-dropdown select:focus {
+          outline: none;
+          border-color: #2b1014;
+        }
+      `}</style>
+
+      <section className="br-howto-section" aria-label="How to use BriefReady">
+        <div className="br-howto-card">
+          <div className="br-howto-head">
+            <span className="br-howto-eyebrow">QUICK GUIDE</span>
+            <h2>How to Use BriefReady</h2>
+            <p>Turn any vague client message into an agreed, exportable project brief in five steps.</p>
+          </div>
+          <div className="br-howto-grid">
+            <div className="br-howto-step">
+              <span className="br-howto-num">01</span>
+              <h3>Paste or Reopen</h3>
+              <p>Enter a project name and paste the client&apos;s request (30+ chars), or switch to Existing Project and click <strong>Reopen Brief</strong>.</p>
+            </div>
+            <div className="br-howto-step">
+              <span className="br-howto-num">02</span>
+              <h3>Run Analysis</h3>
+              <p>Click <strong>Analyse</strong> to extract Confirmed, Unclear, and Missing requirements backed by exact quotes from the request.</p>
+            </div>
+            <div className="br-howto-step">
+              <span className="br-howto-num">03</span>
+              <h3>Compare ScopeTwin</h3>
+              <p>Toggle between Reading A (Lean MVP) and Reading B (Expanded Build) to review inclusions, exclusions, and dependencies.</p>
+            </div>
+            <div className="br-howto-step">
+              <span className="br-howto-num">04</span>
+              <h3>Review Questions</h3>
+              <p>Check the prioritized client questions and vague-phrase clarifications before confirming what belongs in scope.</p>
+            </div>
+            <div className="br-howto-step">
+              <span className="br-howto-num">05</span>
+              <h3>Export &amp; Guard</h3>
+              <p>Edit the draft brief, copy or download as a PDF, and open <strong>ScopeGuard</strong> anytime to track future scope changes.</p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <style jsx>{`
+        .br-howto-section {
+          max-width: 1320px;
+          margin: 28px auto 0;
+          padding: 0 5.5%;
+        }
+        .br-howto-card {
+          background: rgba(255, 250, 244, 0.92);
+          border: 1px solid rgba(43, 16, 20, 0.12);
+          border-radius: 22px;
+          padding: 28px;
+          box-shadow: 0 14px 36px rgba(43, 16, 20, 0.06);
+        }
+        .br-howto-head {
+          margin-bottom: 20px;
+        }
+        .br-howto-eyebrow {
+          display: inline-block;
+          font-size: 10px;
+          font-weight: 800;
+          letter-spacing: 0.16em;
+          color: #c85a32;
+          margin-bottom: 6px;
+        }
+        .br-howto-head h2 {
+          margin: 0 0 6px;
+          font-size: 24px;
+          font-weight: 900;
+          letter-spacing: -0.03em;
+          color: var(--ink);
+        }
+        .br-howto-head p {
+          margin: 0;
+          font-size: 13px;
+          color: var(--muted);
+        }
+        .br-howto-grid {
+          display: grid;
+          grid-template-columns: repeat(5, minmax(0, 1fr));
+          gap: 14px;
+        }
+        .br-howto-step {
+          background: #ffffff;
+          border: 1px solid #e6ddd4;
+          border-radius: 14px;
+          padding: 16px;
+          display: flex;
+          flex-direction: column;
+          gap: 8px;
+        }
+        .br-howto-num {
+          display: inline-flex;
+          align-items: center;
+          justify-content: center;
+          width: 26px;
+          height: 26px;
+          border-radius: 999px;
+          background: var(--ink);
+          color: var(--cream);
+          font-size: 11px;
+          font-weight: 800;
+        }
+        .br-howto-step h3 {
+          margin: 0;
+          font-size: 14px;
+          font-weight: 800;
+          color: var(--ink);
+        }
+        .br-howto-step p {
+          margin: 0;
+          font-size: 12px;
+          line-height: 1.5;
+          color: #5b4d47;
+        }
+        @media (max-width: 1024px) {
+          .br-howto-grid {
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+          }
+        }
+        @media (max-width: 600px) {
+          .br-howto-grid {
+            grid-template-columns: 1fr;
+          }
         }
       `}</style>
 
