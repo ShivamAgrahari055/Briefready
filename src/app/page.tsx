@@ -134,6 +134,7 @@ export default function Home() {
   const [showBrief, setShowBrief] = useState(false);
   const [notice, setNotice] = useState("");
   const [analyzed, setAnalyzed] = useState(false);
+  const [activeGuideStep, setActiveGuideStep] = useState(0);
   const artRef = useRef<HTMLDivElement>(null);
   const rootRef = useRef<HTMLElement>(null);
 
@@ -1521,32 +1522,62 @@ export default function Home() {
             <h2>How to Use BriefReady</h2>
             <p>Turn any vague client message into an agreed, exportable project brief in five steps.</p>
           </div>
-          <div className="br-howto-grid">
-            <div className="br-howto-step">
-              <span className="br-howto-num">01</span>
-              <h3>Paste or Reopen</h3>
-              <p>Enter a project name and paste the client&apos;s request (30+ chars), or switch to Existing Project and click <strong>Reopen Brief</strong>.</p>
-            </div>
-            <div className="br-howto-step">
-              <span className="br-howto-num">02</span>
-              <h3>Run Analysis</h3>
-              <p>Click <strong>Analyse</strong> to extract Confirmed, Unclear, and Missing requirements backed by exact quotes from the request.</p>
-            </div>
-            <div className="br-howto-step">
-              <span className="br-howto-num">03</span>
-              <h3>Compare ScopeTwin</h3>
-              <p>Toggle between Reading A (Lean MVP) and Reading B (Expanded Build) to review inclusions, exclusions, and dependencies.</p>
-            </div>
-            <div className="br-howto-step">
-              <span className="br-howto-num">04</span>
-              <h3>Review Questions</h3>
-              <p>Check the prioritized client questions and vague-phrase clarifications before confirming what belongs in scope.</p>
-            </div>
-            <div className="br-howto-step">
-              <span className="br-howto-num">05</span>
-              <h3>Export &amp; Guard</h3>
-              <p>Edit the draft brief, copy or download as a PDF, and open <strong>ScopeGuard</strong> anytime to track future scope changes.</p>
-            </div>
+          <div className="br-howto-timeline">
+            {[
+              {
+                num: "01",
+                title: "Paste or Reopen",
+                body: "Use Reopen Existing Project Brief to reload a saved brief, or enter a new project name, optional version name, and paste the client's request (30+ chars).",
+                tip: "Tip: Reopening a saved brief restores requirements, ScopeTwin, and draft edits instantly.",
+              },
+              {
+                num: "02",
+                title: "Run Analysis",
+                body: "Click Analyse to extract Confirmed, Unclear, and Missing requirements backed by exact quotes from the client's message.",
+                tip: "Tip: Any quote that cannot be matched word-for-word is flagged for human review.",
+              },
+              {
+                num: "03",
+                title: "Compare ScopeTwin",
+                body: "Toggle between Reading A (Lean MVP) and Reading B (Expanded Build) to compare inclusions, exclusions, and client dependencies.",
+                tip: "Tip: Both ScopeTwin readings stay hypothetical until you choose one.",
+              },
+              {
+                num: "04",
+                title: "Review Questions",
+                body: "Check prioritized High / Medium / Low client questions and vague-phrase clarifications before locking in scope.",
+                tip: "Tip: Start client calls with High-priority blockers first.",
+              },
+              {
+                num: "05",
+                title: "Export & Guard",
+                body: "Edit the draft brief, copy to clipboard or download an A4 PDF, and open ScopeGuard anytime to track future scope changes.",
+                tip: "Tip: Every new analysis is auto-saved as an approved V1 baseline in ScopeGuard.",
+              },
+            ].map((step, idx) => {
+              const isActive = activeGuideStep === idx;
+              return (
+                <button
+                  key={step.num}
+                  type="button"
+                  className={`br-howto-step ${isActive ? "is-active" : ""}`}
+                  style={{ animationDelay: `${idx * 70}ms` }}
+                  onClick={() => setActiveGuideStep(idx)}
+                >
+                  <span className="br-howto-num">{step.num}</span>
+                  <div className="br-howto-step-body">
+                    <div className="br-howto-step-head">
+                      <h3>{step.title}</h3>
+                      <span className="br-howto-chevron">{isActive ? "Active" : "View tip"}</span>
+                    </div>
+                    <p>{step.body}</p>
+                    <div className={`br-howto-tip ${isActive ? "open" : ""}`}>
+                      <span>{step.tip}</span>
+                    </div>
+                  </div>
+                </button>
+              );
+            })}
           </div>
         </div>
       </section>
@@ -1558,14 +1589,14 @@ export default function Home() {
           padding: 0 5.5%;
         }
         .br-howto-card {
-          background: rgba(255, 250, 244, 0.92);
+          background: rgba(255, 250, 244, 0.94);
           border: 1px solid rgba(43, 16, 20, 0.12);
           border-radius: 22px;
-          padding: 28px;
+          padding: 28px 32px;
           box-shadow: 0 14px 36px rgba(43, 16, 20, 0.06);
         }
         .br-howto-head {
-          margin-bottom: 20px;
+          margin-bottom: 22px;
         }
         .br-howto-eyebrow {
           display: inline-block;
@@ -1587,52 +1618,164 @@ export default function Home() {
           font-size: 13px;
           color: var(--muted);
         }
-        .br-howto-grid {
-          display: grid;
-          grid-template-columns: repeat(5, minmax(0, 1fr));
-          gap: 14px;
-        }
-        .br-howto-step {
-          background: #ffffff;
-          border: 1px solid #e6ddd4;
-          border-radius: 14px;
-          padding: 16px;
+        .br-howto-timeline {
+          position: relative;
           display: flex;
           flex-direction: column;
-          gap: 8px;
+          gap: 12px;
+          padding-left: 18px;
+        }
+        .br-howto-timeline::before {
+          content: "";
+          position: absolute;
+          left: 31px;
+          top: 22px;
+          bottom: 22px;
+          width: 2px;
+          background: linear-gradient(180deg, #c85a32 0%, #e4d8cd 100%);
+          border-radius: 2px;
+        }
+        .br-howto-step {
+          position: relative;
+          width: 100%;
+          text-align: left;
+          background: #ffffff;
+          border: 1.5px solid #e6ddd4;
+          border-radius: 16px;
+          padding: 16px 18px;
+          display: flex;
+          align-items: flex-start;
+          gap: 16px;
+          cursor: pointer;
+          transition: transform 0.25s cubic-bezier(0.2, 0.8, 0.2, 1), border-color 0.2s, box-shadow 0.25s, background 0.2s;
+          animation: brStepFadeIn 0.45s ease-out both;
+        }
+        .br-howto-step:hover {
+          transform: translateX(6px);
+          border-color: #c85a32;
+          box-shadow: 0 8px 22px rgba(43, 16, 20, 0.08);
+        }
+        .br-howto-step.is-active {
+          border-color: #2b1014;
+          background: #fffdf9;
+          box-shadow: 0 12px 28px rgba(43, 16, 20, 0.1);
+          transform: translateX(6px);
         }
         .br-howto-num {
+          position: relative;
+          z-index: 1;
+          flex-shrink: 0;
           display: inline-flex;
           align-items: center;
           justify-content: center;
-          width: 26px;
-          height: 26px;
+          width: 30px;
+          height: 30px;
           border-radius: 999px;
-          background: var(--ink);
-          color: var(--cream);
+          background: var(--cream);
+          border: 2px solid var(--ink);
+          color: var(--ink);
           font-size: 11px;
-          font-weight: 800;
+          font-weight: 900;
+          transition: background 0.25s, color 0.25s, transform 0.25s, box-shadow 0.25s;
+        }
+        .br-howto-step.is-active .br-howto-num {
+          background: #c85a32;
+          border-color: #c85a32;
+          color: #ffffff;
+          transform: scale(1.1);
+          box-shadow: 0 0 0 5px rgba(200, 90, 50, 0.16);
+        }
+        .br-howto-step-body {
+          flex: 1;
+          min-width: 0;
+        }
+        .br-howto-step-head {
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+          gap: 10px;
+          margin-bottom: 4px;
         }
         .br-howto-step h3 {
           margin: 0;
-          font-size: 14px;
+          font-size: 15px;
           font-weight: 800;
           color: var(--ink);
         }
+        .br-howto-chevron {
+          font-size: 10px;
+          font-weight: 800;
+          letter-spacing: 0.06em;
+          text-transform: uppercase;
+          padding: 3px 9px;
+          border-radius: 999px;
+          background: #f5efe8;
+          color: #6f625a;
+          transition: background 0.2s, color 0.2s;
+        }
+        .br-howto-step.is-active .br-howto-chevron {
+          background: #2b1014;
+          color: #fffaf4;
+        }
         .br-howto-step p {
           margin: 0;
-          font-size: 12px;
-          line-height: 1.5;
+          font-size: 13px;
+          line-height: 1.55;
           color: #5b4d47;
         }
-        @media (max-width: 1024px) {
-          .br-howto-grid {
-            grid-template-columns: repeat(2, minmax(0, 1fr));
+        .br-howto-tip {
+          display: grid;
+          grid-template-rows: 0fr;
+          opacity: 0;
+          margin-top: 0;
+          transition: grid-template-rows 0.28s ease, opacity 0.25s ease, margin-top 0.25s ease;
+        }
+        .br-howto-tip.open {
+          grid-template-rows: 1fr;
+          opacity: 1;
+          margin-top: 10px;
+        }
+        .br-howto-tip > span {
+          overflow: hidden;
+          display: block;
+          padding: 0 12px;
+          border-radius: 8px;
+          background: #f5efe8;
+          font-size: 12px;
+          font-weight: 700;
+          color: #2b1014;
+        }
+        .br-howto-tip.open > span {
+          padding: 8px 12px;
+          border-left: 3px solid #c85a32;
+        }
+        @keyframes brStepFadeIn {
+          from {
+            opacity: 0;
+            transform: translateY(10px);
+          }
+          to {
+            opacity: 1;
+            transform: translateY(0);
+          }
+        }
+        @media (prefers-reduced-motion: reduce) {
+          .br-howto-step,
+          .br-howto-num,
+          .br-howto-tip {
+            animation: none !important;
+            transition: none !important;
           }
         }
         @media (max-width: 600px) {
-          .br-howto-grid {
-            grid-template-columns: 1fr;
+          .br-howto-card {
+            padding: 20px 16px;
+          }
+          .br-howto-timeline {
+            padding-left: 0;
+          }
+          .br-howto-timeline::before {
+            left: 15px;
           }
         }
       `}</style>

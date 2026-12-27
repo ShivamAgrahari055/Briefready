@@ -197,6 +197,7 @@ export default function ScopeGuardPage() {
   const [versionCompareMode, setVersionCompareMode] = useState(false);
   const [selectedCompareVersionIds, setSelectedCompareVersionIds] = useState<string[]>([]);
   const [viewVersionId, setViewVersionId] = useState<string | null>(null);
+  const [activeSgStep, setActiveSgStep] = useState(0);
 
   const canRenderView = useCallback(
     (targetView: View): boolean => {
@@ -1776,35 +1777,71 @@ export default function ScopeGuardPage() {
               </div>
               <div>
                 <h3>How to Use ScopeGuard</h3>
-                <p>Compare revised client requests against approved baselines without losing track of scope.</p>
+                <p>Follow these 6 steps to detect scope creep, track assumptions, and approve new baselines.</p>
               </div>
             </div>
-            <div className="br-sg-howto-grid">
-              <div className="br-sg-howto-step">
-                <span className="br-sg-howto-num">01</span>
-                <h4>Select or Create Project</h4>
-                <p>Expand a saved project under <strong>Your Available Projects</strong>, or click <strong>Create New Project</strong> in the top bar.</p>
-              </div>
-              <div className="br-sg-howto-step">
-                <span className="br-sg-howto-num">02</span>
-                <h4>Inspect Dependency Graph</h4>
-                <p>Click <strong>Graph</strong> on any project row to view requirements, deliverables, and downstream component impacts.</p>
-              </div>
-              <div className="br-sg-howto-step">
-                <span className="br-sg-howto-num">03</span>
-                <h4>Compare Revised Request</h4>
-                <p>Click an approved baseline (e.g. <strong>V1</strong>), paste the client&apos;s new message, and run <strong>Start Scope Comparison</strong>.</p>
-              </div>
-              <div className="br-sg-howto-step">
-                <span className="br-sg-howto-num">04</span>
-                <h4>Review Changes &amp; Assumptions</h4>
-                <p>Accept, reject, or flag changes for clarification, and confirm or resolve assumptions in the <strong>Assumption Register</strong>.</p>
-              </div>
-              <div className="br-sg-howto-step">
-                <span className="br-sg-howto-num">05</span>
-                <h4>Create &amp; Diff Versions</h4>
-                <p>Save accepted changes as a new version, then open <strong>Versions</strong> to compare <strong>Latest vs Previous</strong> changes.</p>
-              </div>
+            <div className="br-sg-howto-timeline">
+              {[
+                {
+                  num: "01",
+                  title: "Open a Project",
+                  body: "Click any project row under Your Available Projects to expand its approved baselines, or click Create New Project in the top bar.",
+                  tip: "Tip: Projects created in BriefReady appear here automatically with V1 approved.",
+                },
+                {
+                  num: "02",
+                  title: "Check Dependency Graph",
+                  body: "Click Graph on a project row (or preview any brief with the Eye icon) to see how requirements, deliverables, and components connect.",
+                  tip: "Tip: Click any node inside the graph to highlight its downstream blast radius.",
+                },
+                {
+                  num: "03",
+                  title: "Compare a New Request",
+                  body: "Click an approved baseline (e.g., V1), paste the client's revised request in New Client Request, and click Start Scope Comparison.",
+                  tip: "Tip: ScopeGuard compares semantic meaning so paraphrases aren't misclassified as new scope.",
+                },
+                {
+                  num: "04",
+                  title: "Review Changes & Assumptions",
+                  body: "Mark each detected change as Accept, Reject, or Needs Clarification, and confirm or reject items in the Assumption Register.",
+                  tip: "Tip: Resolve any Needs Clarification items before creating a new version.",
+                },
+                {
+                  num: "05",
+                  title: "Create New Version",
+                  body: "Optionally enter a version name at the bottom of Change Review and click Create New Version to save accepted changes as a draft (e.g., V2).",
+                  tip: "Tip: Rejected changes are excluded from the new version while keeping their audit record.",
+                },
+                {
+                  num: "06",
+                  title: "Approve & Compare Versions",
+                  body: "Open Versions in the top bar, click Approve Baseline on your new draft version so it can be used for future comparisons, or click Compare Latest vs Previous.",
+                  tip: "Tip: Once approved, V2 becomes selectable as a baseline under Your Available Projects.",
+                },
+              ].map((step, idx) => {
+                const isActive = activeSgStep === idx;
+                return (
+                  <button
+                    key={step.num}
+                    type="button"
+                    className={`br-sg-howto-step ${isActive ? "is-active" : ""}`}
+                    style={{ animationDelay: `${idx * 65}ms` }}
+                    onClick={() => setActiveSgStep(idx)}
+                  >
+                    <span className="br-sg-howto-num">{step.num}</span>
+                    <div className="br-sg-howto-body">
+                      <div className="br-sg-howto-head">
+                        <h4>{step.title}</h4>
+                        <span className="br-sg-howto-badge">{isActive ? "Active" : "Details"}</span>
+                      </div>
+                      <p>{step.body}</p>
+                      <div className={`br-sg-howto-tip ${isActive ? "open" : ""}`}>
+                        <span>{step.tip}</span>
+                      </div>
+                    </div>
+                  </button>
+                );
+              })}
             </div>
           </div>
         </div>
@@ -3507,59 +3544,181 @@ export default function ScopeGuardPage() {
           }
         }
 
-        /* How to Use ScopeGuard */
-        .br-sg-howto-grid {
-          display: grid;
-          grid-template-columns: repeat(5, minmax(0, 1fr));
+        /* How to Use ScopeGuard — Vertical Interactive Timeline */
+        .br-sg-howto-timeline {
+          position: relative;
+          display: flex;
+          flex-direction: column;
           gap: 12px;
+          padding-left: 14px;
+        }
+
+        .br-sg-howto-timeline::before {
+          content: "";
+          position: absolute;
+          left: 28px;
+          top: 22px;
+          bottom: 22px;
+          width: 2px;
+          background: linear-gradient(180deg, #23945c 0%, #e0d6cd 100%);
+          border-radius: 2px;
         }
 
         .br-sg-howto-step {
-          border: 1px solid #e4dad1;
-          border-radius: 12px;
-          padding: 14px;
+          position: relative;
+          width: 100%;
+          text-align: left;
+          border: 1.5px solid #e4dad1;
+          border-radius: 14px;
+          padding: 15px 18px;
           background: #ffffff;
           display: flex;
-          flex-direction: column;
-          gap: 7px;
+          align-items: flex-start;
+          gap: 14px;
+          cursor: pointer;
+          transition: transform 0.25s cubic-bezier(0.2, 0.8, 0.2, 1), border-color 0.2s, box-shadow 0.25s, background 0.2s;
+          animation: brSgStepIn 0.4s ease-out both;
+        }
+
+        .br-sg-howto-step:hover {
+          transform: translateX(6px);
+          border-color: #23945c;
+          box-shadow: 0 8px 20px rgba(43, 16, 20, 0.07);
+        }
+
+        .br-sg-howto-step.is-active {
+          border-color: #2b1014;
+          background: #fffdf9;
+          transform: translateX(6px);
+          box-shadow: 0 10px 26px rgba(43, 16, 20, 0.09);
         }
 
         .br-sg-howto-num {
+          position: relative;
+          z-index: 1;
+          flex-shrink: 0;
           display: inline-flex;
           align-items: center;
           justify-content: center;
-          width: 24px;
-          height: 24px;
+          width: 28px;
+          height: 28px;
           border-radius: 999px;
-          background: #2b1014;
-          color: #fffaf4;
+          background: #faf6f1;
+          border: 2px solid #2b1014;
+          color: #2b1014;
           font-size: 11px;
-          font-weight: 800;
+          font-weight: 900;
+          transition: background 0.25s, color 0.25s, border-color 0.25s, transform 0.25s, box-shadow 0.25s;
+        }
+
+        .br-sg-howto-step.is-active .br-sg-howto-num {
+          background: #23945c;
+          border-color: #23945c;
+          color: #ffffff;
+          transform: scale(1.1);
+          box-shadow: 0 0 0 5px rgba(35, 148, 92, 0.16);
+        }
+
+        .br-sg-howto-body {
+          flex: 1;
+          min-width: 0;
+        }
+
+        .br-sg-howto-head {
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+          gap: 10px;
+          margin-bottom: 4px;
         }
 
         .br-sg-howto-step h4 {
           margin: 0;
-          font-size: 13px;
+          font-size: 14px;
           font-weight: 800;
           color: #2b1014;
         }
 
+        .br-sg-howto-badge {
+          font-size: 10px;
+          font-weight: 800;
+          letter-spacing: 0.06em;
+          text-transform: uppercase;
+          padding: 3px 9px;
+          border-radius: 999px;
+          background: #f5efe8;
+          color: #6f625a;
+          transition: background 0.2s, color 0.2s;
+        }
+
+        .br-sg-howto-step.is-active .br-sg-howto-badge {
+          background: #2b1014;
+          color: #fffaf4;
+        }
+
         .br-sg-howto-step p {
           margin: 0;
-          font-size: 12px;
-          line-height: 1.5;
+          font-size: 12.5px;
+          line-height: 1.55;
           color: #5b4d47;
         }
 
-        @media (max-width: 1024px) {
-          .br-sg-howto-grid {
-            grid-template-columns: repeat(2, minmax(0, 1fr));
+        .br-sg-howto-tip {
+          display: grid;
+          grid-template-rows: 0fr;
+          opacity: 0;
+          margin-top: 0;
+          transition: grid-template-rows 0.28s ease, opacity 0.25s ease, margin-top 0.25s ease;
+        }
+
+        .br-sg-howto-tip.open {
+          grid-template-rows: 1fr;
+          opacity: 1;
+          margin-top: 10px;
+        }
+
+        .br-sg-howto-tip > span {
+          overflow: hidden;
+          display: block;
+          padding: 0 12px;
+          border-radius: 8px;
+          background: #f0fdf6;
+          font-size: 12px;
+          font-weight: 700;
+          color: #166534;
+        }
+
+        .br-sg-howto-tip.open > span {
+          padding: 8px 12px;
+          border-left: 3px solid #23945c;
+        }
+
+        @keyframes brSgStepIn {
+          from {
+            opacity: 0;
+            transform: translateY(10px);
+          }
+          to {
+            opacity: 1;
+            transform: translateY(0);
+          }
+        }
+
+        @media (prefers-reduced-motion: reduce) {
+          .br-sg-howto-step,
+          .br-sg-howto-num,
+          .br-sg-howto-tip {
+            animation: none !important;
+            transition: none !important;
           }
         }
 
         @media (max-width: 600px) {
-          .br-sg-howto-grid {
-            grid-template-columns: 1fr;
+          .br-sg-howto-timeline {
+            padding-left: 0;
+          }
+          .br-sg-howto-timeline::before {
+            left: 14px;
           }
         }
 
