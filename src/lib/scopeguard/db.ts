@@ -518,7 +518,7 @@ export async function getVersionChanges(versionId: string) {
 
 export async function createNewVersionFromDecisions(data: {
   projectId: string;
-  baselineVersionId: string;
+  baselineVersionId?: string;
   title: string;
   originalRequest: string;
   briefData: Record<string, unknown>;
@@ -532,13 +532,16 @@ export async function createNewVersionFromDecisions(data: {
   carriedForwardAssumptionIds: string[];
 }) {
   return db.$transaction(async (tx) => {
-    // Get the baseline version to determine next version number
-    const baseline = await tx.briefVersion.findUnique({
-      where: { id: data.baselineVersionId },
-    });
+    let baselineVersionNumber = 0;
+    if (data.baselineVersionId) {
+      const baseline = await tx.briefVersion.findUnique({
+        where: { id: data.baselineVersionId },
+      });
 
-    if (!baseline) {
-      throw new Error("Baseline version not found.");
+      if (!baseline) {
+        throw new Error("Baseline version not found.");
+      }
+      baselineVersionNumber = baseline.versionNumber;
     }
 
     const lastVersion = await tx.briefVersion.findFirst({
@@ -599,7 +602,9 @@ export async function createNewVersionFromDecisions(data: {
             reasonForClassification: assumption.reasonForClassification,
             relatedRequirementId: assumption.relatedRequirementId,
             status: "open",
-            resolutionNotes: `Carried forward from version ${baseline.versionNumber}`,
+            resolutionNotes: baselineVersionNumber
+              ? `Carried forward from version ${baselineVersionNumber}`
+              : "Carried forward",
           },
         });
       }

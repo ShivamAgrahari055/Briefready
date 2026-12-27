@@ -56,7 +56,7 @@ export type AssumptionUpdate = z.infer<typeof AssumptionUpdateSchema>;
 // ============================================================
 
 export const VersionCreateSchema = z.object({
-  baselineVersionId: z.string().cuid(),
+  baselineVersionId: z.string().cuid().optional(),
   title: z.string().min(1),
   originalRequest: z.string().min(1),
   briefData: z.record(z.string(), z.unknown()),
