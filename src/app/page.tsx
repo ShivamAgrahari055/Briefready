@@ -1562,6 +1562,8 @@ export default function Home() {
                   type="button"
                   className={`br-howto-step ${isActive ? "is-active" : ""}`}
                   style={{ animationDelay: `${idx * 70}ms` }}
+                  onMouseEnter={() => setActiveGuideStep(idx)}
+                  onFocus={() => setActiveGuideStep(idx)}
                   onClick={() => setActiveGuideStep(idx)}
                 >
                   <span className="br-howto-num">{step.num}</span>

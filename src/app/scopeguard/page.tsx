@@ -1826,6 +1826,8 @@ export default function ScopeGuardPage() {
                     type="button"
                     className={`br-sg-howto-step ${isActive ? "is-active" : ""}`}
                     style={{ animationDelay: `${idx * 65}ms` }}
+                    onMouseEnter={() => setActiveSgStep(idx)}
+                    onFocus={() => setActiveSgStep(idx)}
                     onClick={() => setActiveSgStep(idx)}
                   >
                     <span className="br-sg-howto-num">{step.num}</span>
