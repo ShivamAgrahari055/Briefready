@@ -1,5 +1,6 @@
 "use client";
 
+import { useState } from "react";
 import { Check, Share2, Trash2 } from "lucide-react";
 
 type VersionHistoryProps = {
@@ -29,6 +30,7 @@ type VersionHistoryProps = {
   onCompare?: (versionId: string) => void;
   onApprove?: (versionId: string) => void;
   onDelete?: (versionId: string) => void;
+  onShare?: (versionId: string, versionNumber: number, url: string) => void;
   selectedCompareIds?: string[];
 };
 
@@ -37,10 +39,53 @@ export function VersionHistory({
   onSelect,
   onApprove,
   onDelete,
+  onShare,
   compareMode = false,
   onCompare,
   selectedCompareIds = [],
 }: VersionHistoryProps) {
+  const [copiedId, setCopiedId] = useState<string | null>(null);
+
+  const handleCopyShareLink = async (versionId: string, versionNumber: number) => {
+    const url = `${window.location.origin}/brief/${versionId}`;
+    let copied = false;
+
+    try {
+      if (navigator.clipboard && window.isSecureContext) {
+        await navigator.clipboard.writeText(url);
+        copied = true;
+      }
+    } catch {
+      copied = false;
+    }
+
+    if (!copied) {
+      try {
+        const textarea = document.createElement("textarea");
+        textarea.value = url;
+        textarea.style.position = "fixed";
+        textarea.style.opacity = "0";
+        document.body.appendChild(textarea);
+        textarea.focus();
+        textarea.select();
+        copied = document.execCommand("copy");
+        document.body.removeChild(textarea);
+      } catch {
+        copied = false;
+      }
+    }
+
+    if (copied) {
+      setCopiedId(versionId);
+      setTimeout(() => {
+        setCopiedId((prev) => (prev === versionId ? null : prev));
+      }, 2000);
+    }
+
+    if (onShare) {
+      onShare(versionId, versionNumber, url);
+    }
+  };
   return (
     <div className="br-panel">
       <div className="br-panel-heading">
@@ -115,16 +160,26 @@ export function VersionHistory({
                         gap: "5px",
                         fontSize: "11px",
                         fontWeight: 700,
+                        borderColor: copiedId === version.id ? "#23945c" : undefined,
+                        background: copiedId === version.id ? "#e6f7ea" : undefined,
+                        color: copiedId === version.id ? "#166534" : undefined,
                       }}
                       onClick={(e) => {
                         e.stopPropagation();
-                        const url = `${window.location.origin}/brief/${version.id}`;
-                        navigator.clipboard?.writeText(url);
+                        handleCopyShareLink(version.id, version.versionNumber);
                       }}
                       title={`Copy shareable brief link for V${version.versionNumber}`}
                       aria-label={`Copy share link for V${version.versionNumber}`}
                     >
-                      <Share2 size={13} /> Share
+                      {copiedId === version.id ? (
+                        <>
+                          <Check size={13} /> Copied!
+                        </>
+                      ) : (
+                        <>
+                          <Share2 size={13} /> Share
+                        </>
+                      )}
                     </button>
                   )}
                   {onDelete && !compareMode && (

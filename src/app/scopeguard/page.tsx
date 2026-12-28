@@ -1485,6 +1485,9 @@ export default function ScopeGuardPage() {
                 onDelete={(versionId) =>
                   handleDeleteVersion(selectedProject.id, versionId)
                 }
+                onShare={(_versionId, versionNumber, url) => {
+                  setNotice(`Shareable link for V${versionNumber} copied: ${url}`);
+                }}
                 compareMode={versionCompareMode}
                 onCompare={handleVersionCompareSelect}
                 selectedCompareIds={selectedCompareVersionIds}
