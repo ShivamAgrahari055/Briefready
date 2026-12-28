@@ -187,6 +187,34 @@ export async function approveVersion(id: string) {
   });
 }
 
+export async function deleteVersion(projectId: string, versionId: string) {
+  return db.$transaction(async (tx) => {
+    const version = await tx.briefVersion.findUnique({
+      where: { id: versionId },
+      select: { id: true, projectId: true },
+    });
+
+    if (!version || version.projectId !== projectId) {
+      throw new Error("Version not found.");
+    }
+
+    // Remove scope change analyses referencing this baseline version
+    await tx.scopeChangeAnalysis.deleteMany({
+      where: { baselineVersionId: versionId },
+    });
+
+    // Preserve project assumptions by unlinking sourceVersionId
+    await tx.assumption.updateMany({
+      where: { sourceVersionId: versionId },
+      data: { sourceVersionId: null },
+    });
+
+    return tx.briefVersion.delete({
+      where: { id: versionId },
+    });
+  });
+}
+
 // ============================================================
 // ScopeChangeAnalysis queries
 // ============================================================

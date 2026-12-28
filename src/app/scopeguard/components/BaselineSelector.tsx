@@ -36,6 +36,7 @@ type BaselineSelectorProps = {
   onViewVersion: (project: ProjectSummary, version: BriefVersionSummary) => void;
   onViewGraph?: (project: ProjectSummary) => void;
   onDelete: (projectId: string) => Promise<void>;
+  onDeleteVersion?: (projectId: string, versionId: string) => Promise<void>;
   loading?: boolean;
 };
 
@@ -45,6 +46,7 @@ export function BaselineSelector({
   onViewVersion,
   onViewGraph,
   onDelete,
+  onDeleteVersion,
   loading = false,
 }: BaselineSelectorProps) {
   const [expandedProjectId, setExpandedProjectId] = useState<string | null>(null);
@@ -211,6 +213,27 @@ export function BaselineSelector({
                             >
                               <Eye size={14} />
                             </button>
+                            {onDeleteVersion && (
+                              <button
+                                type="button"
+                                className="br-delete-btn"
+                                style={{ padding: "6px 8px" }}
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  if (
+                                    !loading &&
+                                    window.confirm(`Delete version V${version.versionNumber}?`)
+                                  ) {
+                                    onDeleteVersion(project.id, version.id);
+                                  }
+                                }}
+                                disabled={loading}
+                                title={`Delete V${version.versionNumber}`}
+                                aria-label={`Delete V${version.versionNumber}`}
+                              >
+                                <Trash2 size={14} />
+                              </button>
+                            )}
                           </div>
 
                           <div className="br-version-card-meta">

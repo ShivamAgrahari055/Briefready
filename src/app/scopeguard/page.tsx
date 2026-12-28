@@ -732,6 +732,58 @@ export default function ScopeGuardPage() {
     [handleCompareVersions]
   );
 
+  // Delete a version
+  const handleDeleteVersion = useCallback(
+    async (projectId: string, versionId: string) => {
+      setLoading(true);
+      setNotice("");
+
+      try {
+        const resp = await fetch(
+          `/api/projects/${projectId}/versions/${versionId}`,
+          { method: "DELETE" }
+        );
+        const data = await resp.json();
+        if (!resp.ok || !data.success) {
+          throw new Error(data.error || "Failed to delete version.");
+        }
+
+        if (selectedVersion?.id === versionId) {
+          setSelectedVersion(null);
+          setAnalysis(null);
+          if (view === "comparison" || view === "review" || view === "graph") {
+            navigateTo("intake");
+          }
+        }
+
+        const projectsResp = await fetch("/api/projects");
+        const projectsData = await projectsResp.json();
+        if (projectsData.success) {
+          setProjects(projectsData.data);
+        }
+
+        if (selectedProject && selectedProject.id === projectId) {
+          const projResp = await fetch(`/api/projects/${projectId}`);
+          if (projResp.ok) {
+            const projData = await projResp.json();
+            if (projData.success) {
+              setSelectedProject(projData.data as Project);
+            }
+          }
+        }
+
+        setNotice("Version deleted successfully.");
+      } catch (error) {
+        setNotice(
+          error instanceof Error ? error.message : "Failed to delete version."
+        );
+      } finally {
+        setLoading(false);
+      }
+    },
+    [selectedVersion, selectedProject, view, navigateTo]
+  );
+
   // Approve a draft version so it can be used as a baseline
   const handleApproveVersion = useCallback(
     async (versionId: string) => {
@@ -1154,6 +1206,7 @@ export default function ScopeGuardPage() {
                     onViewVersion={handleViewVersion}
                     onViewGraph={handleOpenProjectGraph}
                     onDelete={handleDeleteProject}
+                    onDeleteVersion={handleDeleteVersion}
                     loading={loading}
                   />
                 </>
@@ -1429,6 +1482,9 @@ export default function ScopeGuardPage() {
                 }))}
                 onSelect={handleVersionSelect}
                 onApprove={handleApproveVersion}
+                onDelete={(versionId) =>
+                  handleDeleteVersion(selectedProject.id, versionId)
+                }
                 compareMode={versionCompareMode}
                 onCompare={handleVersionCompareSelect}
                 selectedCompareIds={selectedCompareVersionIds}

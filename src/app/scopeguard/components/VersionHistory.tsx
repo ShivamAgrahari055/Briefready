@@ -1,6 +1,6 @@
 "use client";
 
-import { Check } from "lucide-react";
+import { Check, Trash2 } from "lucide-react";
 
 type VersionHistoryProps = {
   versions: Array<{
@@ -28,6 +28,7 @@ type VersionHistoryProps = {
   compareMode?: boolean;
   onCompare?: (versionId: string) => void;
   onApprove?: (versionId: string) => void;
+  onDelete?: (versionId: string) => void;
   selectedCompareIds?: string[];
 };
 
@@ -35,6 +36,7 @@ export function VersionHistory({
   versions,
   onSelect,
   onApprove,
+  onDelete,
   compareMode = false,
   onCompare,
   selectedCompareIds = [],
@@ -101,6 +103,26 @@ export function VersionHistory({
                         Approve Baseline
                       </button>
                     )
+                  )}
+                  {onDelete && !compareMode && (
+                    <button
+                      type="button"
+                      className="br-delete-btn"
+                      style={{
+                        marginLeft: version.isApproved ? "auto" : "6px",
+                        padding: "5px 8px",
+                      }}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        if (window.confirm(`Delete version V${version.versionNumber}?`)) {
+                          onDelete(version.id);
+                        }
+                      }}
+                      title={`Delete V${version.versionNumber}`}
+                      aria-label={`Delete V${version.versionNumber}`}
+                    >
+                      <Trash2 size={14} />
+                    </button>
                   )}
                   {compareMode && isSelected && (
                     <span
