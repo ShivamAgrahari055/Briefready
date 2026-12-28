@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { Suspense, useEffect, useState } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { CheckCircle2, FileText, Printer } from "lucide-react";
@@ -35,7 +35,7 @@ type ShareableBrief = {
   };
 };
 
-export default function ShareableBriefPage() {
+function ShareableBriefContent() {
   const params = useParams<{ versionId: string }>();
   const versionId = params?.versionId;
 
@@ -293,5 +293,19 @@ export default function ShareableBriefPage() {
         </article>
       </div>
     </main>
+  );
+}
+
+export default function ShareableBriefPage() {
+  return (
+    <Suspense
+      fallback={
+        <main className="br-shell" style={{ padding: "60px 20px", textAlign: "center" }}>
+          <p style={{ fontWeight: 700, color: "#2b1014" }}>Loading project brief...</p>
+        </main>
+      }
+    >
+      <ShareableBriefContent />
+    </Suspense>
   );
 }

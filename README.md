@@ -61,11 +61,12 @@ BriefReady + ScopeGuard combines two connected workspaces in one Next.js 16 (App
 - **Evidence verification** — re-checks `Confirmed` and `Unclear` evidence quotes as exact substrings of the original request.
 - **Vague-phrase detection** and prioritized (`High` / `Medium` / `Low`) client-ready questions.
 - **ScopeTwin** — compare two hypothetical scope readings (Lean vs. Expanded) before committing.
-- **Editable brief & export** — copy to clipboard or download an A4 PDF via `jsPDF`.
+- **Editable brief, export & sign-off** — copy to clipboard, download an A4 PDF via `jsPDF`, and share a read-only `/brief/[versionId]` client sign-off link.
+- **Resilient AI calls** — exponential-backoff retry wrapper (`withGeminiRetry`) for transient Gemini rate limits and timeouts.
 
 ### ScopeGuard (`/scopeguard`)
-- **Project & Baseline Management** — create projects via modal, expand approved baselines, preview any version brief (`Eye` button), or delete projects.
-- **Version History & Diffing** — inspect all versions, compare any two versions, or one-click **Compare Latest vs Previous** with tracked `+ Added` / `- Removed` diffs across requirements, deliverables, and assumptions.
+- **Project & Baseline Management** — create projects via modal, expand approved baselines, preview any version brief (`Eye` button), delete versions (`DELETE /api/projects/[id]/versions/[versionId]`), or delete projects.
+- **Version History & Diffing** — inspect all versions, copy shareable `/brief/[versionId]` sign-off links, approve draft baselines, or one-click **Compare Latest vs Previous** with tracked `+ Added` / `- Removed` diffs across requirements, deliverables, and assumptions.
 - **Interactive Requirement Dependency & Impact Graph** — 3-column layered graph (**Requirements → Deliverables → Affected Components**) with downstream blast-radius highlighting and an Impact Inspector.
 - **Scope Change Detection & Review** — submit a revised client request against a baseline, review categorized change cards (`Accept` / `Reject` / `Needs Clarification`), and generate a new `BriefVersion` from accepted changes.
 - **Assumption Register & Audit History** — add, edit, confirm, reject, or supersede assumptions, filter by status, and view field-level `AssumptionHistory` timelines.
@@ -255,7 +256,8 @@ Open [http://localhost:3000](http://localhost:3000) for BriefReady, and [http://
 - `POST /api/analyze` — Analyze raw client request (`30–12,000` chars) and return structured requirements, vague phrases, questions, ScopeTwin scenarios, and draft brief.
 - `GET / POST /api/projects` — List projects or create a new project.
 - `GET / DELETE /api/projects/[id]` — Fetch full project (versions, analyses, assumptions) or delete project.
-- `GET / POST /api/projects/[id]/versions` — List or create a `BriefVersion`.
+- `GET / POST /api/brief/[versionId]` — Fetch a shareable read-only brief version and record client sign-off.
+- `GET / POST /api/projects/[id]/versions` & `DELETE /api/projects/[id]/versions/[versionId]` — List, create, or delete a `BriefVersion`.
 - `POST /api/projects/[id]/versions/[versionId]/approve` — Approve a `BriefVersion` as a baseline.
 - `POST /api/projects/[id]/scope/compare` — Compare a new client request against an approved baseline version.
 - `GET /api/projects/[id]/scope/analyses` & `GET /api/scope/analyses/[analysisId]` — Retrieve scope change analyses.
@@ -267,26 +269,28 @@ Open [http://localhost:3000](http://localhost:3000) for BriefReady, and [http://
 
 ## Testing
 
-Unit tests cover Zod validation, deterministic scope comparison & summary recalculation, assumption audit history, and requirement dependency & downstream impact graph traversal:
+Unit tests (**52/52 passing** across 5 suites) cover Zod validation, deterministic scope comparison & summary recalculation, assumption audit history, Gemini retry logic, and requirement dependency & downstream impact graph traversal:
 
 ```bash
 npm test
 ```
 
 Test suites in `src/lib/scopeguard/`:
-- `dependency-graph.test.ts`
-- `comparison.test.ts`
-- `validation.test.ts`
-- `assumption-history.test.ts`
+- `dependency-graph.test.ts` (3 tests)
+- `comparison.test.ts` (18 tests)
+- `validation.test.ts` (20 tests)
+- `assumption-history.test.ts` (9 tests)
+- `gemini-retry.test.ts` (2 tests)
+
+Playwright E2E smoke tests are configured in `playwright.config.ts` and `e2e/smoke.spec.ts` (`npm run e2e`; run `npx playwright install` first if Chromium is not yet installed).
 
 ---
 
 ## Roadmap & Future Development
 
 - **Authentication & Multi-User Workspaces**: User accounts, team roles, and shared project permissions.
-- **External Client Sign-Off Portal**: Shareable read-only brief links where clients can approve deliverables and answer open questions directly.
-- **Resilient AI Queueing**: Background job queue with automatic retries/backoff for LLM calls.
-- **Automated E2E Suite**: Full Playwright coverage across `/` and `/scopeguard` user journeys.
+- **Background AI Job Queue**: Persistent queue workers for long-running or batch scope analyses.
+- **PM & Chat Integrations**: Sync approved deliverables and change requests with Linear, Jira, Notion, and Slack.
 
 ---
 
