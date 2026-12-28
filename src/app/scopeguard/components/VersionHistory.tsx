@@ -1,6 +1,6 @@
 "use client";
 
-import { Check, Trash2 } from "lucide-react";
+import { Check, Share2, Trash2 } from "lucide-react";
 
 type VersionHistoryProps = {
   versions: Array<{
@@ -104,12 +104,35 @@ export function VersionHistory({
                       </button>
                     )
                   )}
+                  {!compareMode && (
+                    <button
+                      type="button"
+                      className="br-version-eye-btn"
+                      style={{
+                        marginLeft: version.isApproved ? "auto" : "6px",
+                        width: "auto",
+                        padding: "5px 10px",
+                        gap: "5px",
+                        fontSize: "11px",
+                        fontWeight: 700,
+                      }}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        const url = `${window.location.origin}/brief/${version.id}`;
+                        navigator.clipboard?.writeText(url);
+                      }}
+                      title={`Copy shareable brief link for V${version.versionNumber}`}
+                      aria-label={`Copy share link for V${version.versionNumber}`}
+                    >
+                      <Share2 size={13} /> Share
+                    </button>
+                  )}
                   {onDelete && !compareMode && (
                     <button
                       type="button"
                       className="br-delete-btn"
                       style={{
-                        marginLeft: version.isApproved ? "auto" : "6px",
+                        marginLeft: "6px",
                         padding: "5px 8px",
                       }}
                       onClick={(e) => {

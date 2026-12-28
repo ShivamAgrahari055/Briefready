@@ -1,5 +1,6 @@
 import { GoogleGenAI, Type } from "@google/genai";
 import { z } from "zod";
+import { withGeminiRetry } from "@/lib/scopeguard/gemini-retry";
 import { ScopeComparisonOutputSchema } from "@/lib/scopeguard/validation";
 import {
   validateChangeItem,
@@ -190,15 +191,17 @@ export async function compareScope(
 
   const prompt = buildPrompt(inputs);
 
-  const result = await ai.models.generateContent({
-    model: "gemini-3.5-flash-lite",
-    contents: prompt,
-    config: {
-      responseMimeType: "application/json",
-      responseSchema: ZOD_RESPONSE_SCHEMA,
-      temperature: 0.3,
-    },
-  });
+  const result = await withGeminiRetry(() =>
+    ai.models.generateContent({
+      model: "gemini-3.5-flash-lite",
+      contents: prompt,
+      config: {
+        responseMimeType: "application/json",
+        responseSchema: ZOD_RESPONSE_SCHEMA,
+        temperature: 0.3,
+      },
+    })
+  );
 
   const rawText = result.text;
   if (!rawText) {

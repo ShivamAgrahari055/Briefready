@@ -1,6 +1,7 @@
 
 import { GoogleGenAI, Type } from "@google/genai";
 import { z } from "zod";
+import { withGeminiRetry } from "@/lib/scopeguard/gemini-retry";
 
 const AnalysisSchema = z.object({
   projectSummary: z.string(),
@@ -313,9 +314,10 @@ export async function POST(request: Request) {
     const clientRequest = parsedBody.data.request;
     const ai = new GoogleGenAI({ apiKey });
 
-    const result = await ai.models.generateContent({
-      model: "gemini-3.5-flash-lite",
-      contents: `
+    const result = await withGeminiRetry(() =>
+      ai.models.generateContent({
+        model: "gemini-3.5-flash-lite",
+        contents: `
 You are BriefReady, a senior business analyst and software
 requirements engineer.
 
@@ -524,7 +526,8 @@ ${clientRequest}
         responseSchema,
         temperature: 0.3,
       },
-    });
+    })
+    );
 
     const rawText = result.text;
 

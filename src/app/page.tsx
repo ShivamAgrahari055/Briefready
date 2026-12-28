@@ -1090,9 +1090,11 @@ export default function Home() {
       <section className="br-workspace" id="review-workspace" aria-label="Scope review workspace">
         <div className="br-section-heading">
           <h2>Review, compare &amp; approve</h2>
-          {/* <div className="br-preview-tag">
-            <span /> SAMPLE PREVIEW DATA
-          </div> */}
+          {!analyzed && (
+            <div className="br-preview-tag">
+              <span /> EXAMPLE PREVIEW — CLICK ANALYSE FOR LIVE AI OUTPUT
+            </div>
+          )}
 
           <div className="br-preview-tag">
             <span />
